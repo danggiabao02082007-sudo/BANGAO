@@ -1,3 +1,4 @@
+import { FEATURES } from '../lib/features.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase, rpc, q } from '../lib/supabase.js';
 import { money, num, digits, su, suCode, qtyU, unitLabel } from '../lib/format.js';
@@ -95,7 +96,7 @@ export default function Sales({ profile }) {
         items: lines.map(l => ({ product_id: l.product_id, unit_code: l.unit_code, quantity: l.qtyN,
           unit_price: canPrice && l.price != null && l.price !== '' ? Number(l.price) : null, discount: l.discN }))
       } });
-      bumpFreq(lines); setFreq(readFreq());
+      if (FEATURES.favorites) { bumpFreq(lines); setFreq(readFreq()); }
       setDone(r); setCart([]); setInvDisc(''); setPaid(null); setGiven(''); setCustId(''); setMethod('cash');
       prods.reload(); custs.reload();
     } catch (e) { toast(e.message, 'err'); }
@@ -115,7 +116,7 @@ export default function Sales({ profile }) {
       <Card title="Chọn hàng" icon="🌾" accent="from-ruong-600 to-lime-500">
         <Input id="sales-search" ref={searchRef} value={search} onChange={e => setSearch(e.target.value)} onKeyDown={onSearchKey} autoFocus
           placeholder="🔎 Tên, mã hàng hoặc quét mã vạch rồi Enter" />
-        {favs.length > 0 && !search && (
+        {FEATURES.favorites && favs.length > 0 && !search && (
           <div className="mt-3">
             <div className="text-xs font-bold text-lua-700 mb-1.5">⭐ Hay bán · bấm là thêm vào giỏ</div>
             <div className="flex flex-wrap gap-2">{favs.map(({ p, u }) => (

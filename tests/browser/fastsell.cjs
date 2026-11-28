@@ -1,4 +1,4 @@
-// Bán nhanh: giỏ hàng món mới lên đầu, −/＋, khách đưa nhanh, ⭐ Hay bán, lưu xong về ô tìm hàng
+// Bán nhanh: giỏ hàng món mới lên đầu, −/＋, khách đưa nhanh, lưu xong về ô tìm hàng (⭐ Hay bán đã gỡ)
 // node tests/browser/fastsell.cjs <site> <ảnh> <service key>
 const { chromium, devices } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -19,7 +19,6 @@ const db = async q => (await fetch('http://127.0.0.1:54321/rest/v1/' + q, { head
     await p.goto(U); await p.fill('input[type=email]', 'chu@test.vn'); await p.fill('input[type=password]', 'Matkhau@123');
     await p.click('form button:not([type=button])'); await p.waitForSelector('text=Doanh thu hôm nay', { timeout: 15000 });
     await p.goto(U + '#sales'); await p.waitForSelector('text=Chọn hàng'); await p.waitForTimeout(600);
-    ok(await p.locator('text=⭐ Hay bán').count() === 0, `${tag}: máy mới chưa bán gì → chưa có hàng "⭐ Hay bán"`);
     const card = n => p.locator('div.rounded-2xl', { hasText: n }).filter({ has: p.locator('button:has-text("+ Kg")') }).first();
     const names = ['Gạo Nàng Hoa 9', 'Nếp cái hoa vàng', 'Gạo Tài Nguyên', 'Cám gạo loại 1', 'Gạo Nàng Hoa 9'];
     for (const n of names) await card(n).locator('button:has-text("+ Kg")').click();
@@ -53,14 +52,9 @@ const db = async q => (await fetch('http://127.0.0.1:54321/rest/v1/' + q, { head
     ok(await p.evaluate(() => document.activeElement?.innerText?.includes('Tạo hóa đơn mới')), `${tag}: lưu xong, nút "Tạo hóa đơn mới" được chọn sẵn (Enter là xong)`);
     await first.click(); await p.waitForTimeout(1200);
     ok(await p.evaluate(() => scrollY) < 50 && await p.evaluate(() => document.activeElement?.id === 'sales-search'), `${tag}: tạo hóa đơn mới → về đầu trang, con trỏ ở ô tìm hàng`);
-    // ⭐ Hay bán
-    await p.waitForSelector('text=⭐ Hay bán');
-    const favs = await p.locator('button[aria-label^="Thêm nhanh"]').allInnerTexts();
-    ok(/Gạo Nàng Hoa 9/.test(favs[0] || ''), `${tag}: hàng "⭐ Hay bán" có món bán nhiều nhất lên đầu (${(favs[0] || '').split('\n')[0]})`);
-    await p.locator('button[aria-label^="Thêm nhanh"]').first().click(); await p.waitForTimeout(200);
-    ok(await lines.count() === 1, `${tag}: bấm món ⭐ → vào giỏ ngay`);
-    if (tag === 'dt') await p.screenshot({ path: `${out}/${tag}_hay_ban.png` });
-    await lines.first().locator('button[aria-label="Xóa dòng"]').click();
+    // ⭐ Hay bán đã gỡ (28/11/2026): bán xong vẫn không có hàng này, không lưu đếm trong trình duyệt
+    await p.waitForTimeout(500);
+    ok(await p.locator('text=⭐ Hay bán').count() === 0 && await p.evaluate(() => localStorage.getItem('bonbien.freq')) === null, `${tag}: đã gỡ "⭐ Hay bán": bán xong không hiện, không đếm`);
     const w = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]); ok(w[0] <= w[1], `${tag}: không tràn ngang`);
   }
   ok(!errs.length, 'Không có lỗi JavaScript ' + JSON.stringify(errs.slice(0, 2)));
