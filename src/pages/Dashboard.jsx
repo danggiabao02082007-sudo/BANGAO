@@ -1,6 +1,33 @@
 import { rpc } from '../lib/supabase.js';
 import { money, num, date } from '../lib/format.js';
-import { Card, Stat, Loading, ErrorBox, Empty, useLoad, cx } from '../components/ui.jsx';
+import { useState } from 'react';
+import { Card, Stat, Loading, ErrorBox, Empty, useLoad, cx, Modal, Input, Button } from '../components/ui.jsx';
+
+// Mật khẩu xem lợi nhuận: chỉ lưu mã băm (repo công khai). Đây là màn che khi người khác nhìn màn hình,
+// không phải bảo mật thật: người rành máy tính vẫn xem được số liệu qua công cụ trình duyệt.
+const PROFIT_HASH = '775b984461c2596055d752ed072a4f58085cc0ea6f71096c7c02ed28de7d4429';
+const sha = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
+const HIDDEN = '✱✱✱✱✱✱';
+
+function UnlockProfit({ onOk, onClose }) {
+  const [pw, setPw] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  const submit = async e => {
+    e.preventDefault(); setBusy(true);
+    if (await sha('bangao-loinhuan:' + pw.trim()) === PROFIT_HASH) onOk();
+    else { setErr('Sai mật khẩu'); setPw(''); await new Promise(r => setTimeout(r, 800)); }
+    setBusy(false);
+  };
+  return (
+    <Modal title="🔒 Xem lợi nhuận" onClose={onClose}>
+      <form onSubmit={submit} className="space-y-3">
+        <p className="text-sm text-slate-600">Nhập mật khẩu để xem lợi nhuận hôm nay. Rời trang Tổng quan hoặc tải lại app là số liệu tự ẩn lại.</p>
+        <Input type="password" inputMode="numeric" autoComplete="off" autoFocus value={pw} onChange={e => { setPw(e.target.value); setErr(''); }} placeholder="Mật khẩu" aria-label="Mật khẩu xem lợi nhuận" className="text-center text-2xl tracking-[.4em]" />
+        {err && <p className="text-rose-600 font-bold text-sm">⚠️ {err}</p>}
+        <Button className="w-full" disabled={busy || !pw}>🔓 Mở xem</Button>
+      </form>
+    </Modal>
+  );
+}
 import { effectiveTheme, daysTo } from '../lib/theme.js';
 
 const BAR = ['from-lua-400 to-orange-400', 'from-lime-400 to-ruong-500', 'from-sky-400 to-cyan-400', 'from-pink-400 to-rose-500', 'from-violet-400 to-fuchsia-500', 'from-amber-400 to-yellow-300', 'from-teal-400 to-emerald-500'];
@@ -22,6 +49,8 @@ function Bars({ rows, label }) {
 }
 
 export default function Dashboard({ go, profile }) {
+  const [show, setShow] = useState(false), [ask, setAsk] = useState(false);   // lợi nhuận ẩn mặc định
+  const toggle = () => show ? setShow(false) : setAsk(true);
   const { data: d, loading, error } = useLoad(async () => {
     const s = await rpc('dashboard_summary', {});
     if (s.can_see_profit) {
@@ -73,10 +102,12 @@ export default function Dashboard({ go, profile }) {
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
         <Stat icon="🌾" label="Doanh thu hôm nay" value={Number(d.revenue_today)} format={money} sub={`${d.invoices_today} hóa đơn · ${date(d.day)}`} grad="from-lua-500 to-orange-400" />
         <Stat icon="💵" label="Tiền thực thu hôm nay" value={Number(d.cash_in_today)} format={money} sub={d.cashr ? `💵 Tiền mặt ${money(d.cashr.cash_total)} · 🏦 Chuyển khoản ${money(d.cashr.bank_total)}` : 'Gồm tiền bán + thu nợ, trừ hoàn tiền'} grad="from-ruong-600 to-emerald-400" />
-        {d.can_see_profit && <Stat icon="📈" label="Lợi nhuận hôm nay" value={Number(d.gross_profit_today)} format={money} sub="Doanh thu − tiền vốn" grad="from-violet-600 to-fuchsia-400" />}
-        {d.real && <Stat icon="🏆" label="Lợi nhuận thực hôm nay" value={Number(d.real.real_profit)} format={money}
-          sub={`= ${money(d.real.revenue)} − vốn ${money(d.real.cost)} − chi ${money(d.real.expenses)} − cố định ${money(d.real.fixed_costs)}`}
-          grad={Number(d.real.real_profit) >= 0 ? 'from-teal-600 to-cyan-400' : 'from-rose-600 to-red-400'} />}
+        {d.can_see_profit && <Stat icon="📈" label="Lợi nhuận hôm nay" value={show ? Number(d.gross_profit_today) : HIDDEN} format={money} sub={show ? 'Doanh thu − tiền vốn · bấm để ẩn' : '🔒 Bấm để xem (cần mật khẩu)'}
+          onClick={toggle} title={show ? 'Bấm để ẩn' : 'Bấm để nhập mật khẩu'} grad="from-violet-600 to-fuchsia-400" />}
+        {d.real && <Stat icon="🏆" label="Lợi nhuận thực hôm nay" value={show ? Number(d.real.real_profit) : HIDDEN} format={money} onClick={toggle} title={show ? 'Bấm để ẩn' : 'Bấm để nhập mật khẩu'}
+          sub={show ? `= ${money(d.real.revenue)} − vốn ${money(d.real.cost)} − chi ${money(d.real.expenses)} − cố định ${money(d.real.fixed_costs)}` : '🔒 Bấm để xem (cần mật khẩu)'}
+          grad={!show || Number(d.real.real_profit) >= 0 ? 'from-teal-600 to-cyan-400' : 'from-rose-600 to-red-400'} />}
+        {ask && <UnlockProfit onOk={() => { setShow(true); setAsk(false); }} onClose={() => setAsk(false)} />}
         <Stat icon="📒" label="Khách còn nợ" value={Number(d.receivable)} format={money} grad="from-pink-500 to-rose-400" />
         <Stat icon="🏭" label="Nợ nhà cung cấp" value={Number(d.payable)} format={money} grad="from-sky-600 to-cyan-400" />
         {profile.stock && <Stat icon="🧺" label="Tồn kho" value={Number(d.stock_items || 0)} format={v => num(v, 0) + ' mặt hàng còn hàng'} sub={`${num(d.stock_bao, 1)} bao · ≈ ${num(d.stock_kg, 0)} kg hàng cân${d.stock_value != null ? ' · giá trị ' + money(d.stock_value) : ''}`} grad="from-amber-500 to-yellow-400" />}

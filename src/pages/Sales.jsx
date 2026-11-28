@@ -52,11 +52,8 @@ export default function Sales({ profile }) {
   const add = (p, unit) => {
     const u = p.units.find(x => x.unit_code === (unit || suCode(p)) && x.is_active) || p.units.find(x => x.is_active);
     if (!u) return toast('Sản phẩm chưa có đơn vị bán', 'err');
-    setCart(c => {
-      const i = c.findIndex(x => x.product_id === p.id && x.unit_code === u.unit_code);
-      if (i >= 0) return c.map((x, j) => j === i ? { ...x, qty: String(Number(x.qty) + 1) } : x);
-      return [...c, { key: Math.random(), product_id: p.id, unit_code: u.unit_code, qty: '1', price: null, disc: '' }];
-    });
+    // Không gộp món trùng: mỗi lần bấm là 1 dòng riêng (vd 2 khách cùng mua 1 kg)
+    setCart(c => [...c, { key: Math.random(), product_id: p.id, unit_code: u.unit_code, qty: '1', price: null, disc: '' }]);
   };
   const onSearchKey = e => {
     if (e.key !== 'Enter') return;
@@ -156,9 +153,10 @@ export default function Sales({ profile }) {
           {cust && Number(cust.debt) > 0 && <p className="text-sm text-rose-600 font-semibold mt-1">Khách đang nợ {money(cust.debt)}</p>}
 
           <div className="mt-3 space-y-2">
-            {lines.map(l => (
+            {lines.map((l, i) => (
               <div key={l.key} className="rounded-2xl bg-ruong-50 p-3">
                 <div className="flex gap-2 items-start">
+                  <span className="shrink-0 w-6 h-6 rounded-full bg-lua-500 text-white text-xs font-black grid place-items-center">{i + 1}</span>
                   <div className="flex-1 font-bold leading-tight">{l.p?.name}<div className="text-xs font-normal text-slate-500">{l.p?.product_code}{profile.stock && suCode(l.p) === 'bao' && l.unit_code !== 'bao' ? ` · xuất ${num(l.base, 3)} bao` : ''}</div></div>
                   <button onClick={() => setCart(c => c.filter(x => x.key !== l.key))} className="text-rose-500 font-bold px-1" aria-label="Xóa dòng">✕</button>
                 </div>

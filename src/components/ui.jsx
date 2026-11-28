@@ -61,9 +61,11 @@ export function CountUp({ value, format = String, ms = 900 }) {
   return format(v);
 }
 
-export function Stat({ label, value, sub, icon, grad, format }) {
+export function Stat({ label, value, sub, icon, grad, format, onClick, title }) {
   return (
-    <div className={cx('card shine rounded-3xl p-4 text-white shadow-soft bg-gradient-to-br relative overflow-hidden', grad)}>
+    <div onClick={onClick} title={title} role={onClick ? 'button' : undefined} tabIndex={onClick ? 0 : undefined}
+      onKeyDown={onClick ? e => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onClick()) : undefined}
+      className={cx('card shine rounded-3xl p-4 text-white shadow-soft bg-gradient-to-br relative overflow-hidden', onClick && 'cursor-pointer select-none active:scale-[.98] transition', grad)}>
       <div className="absolute -right-3 -bottom-4 text-6xl opacity-25 select-none floaty">{icon}</div>
       <div className="text-[13px] font-semibold opacity-95">{icon} {label}</div>
       <div className="text-[18px] sm:text-[22px] font-extrabold mt-1 leading-tight whitespace-nowrap">{typeof value === 'number' ? <CountUp value={value} format={format} /> : value}</div>
