@@ -6,6 +6,12 @@ import PrintInvoice from '../components/Print.jsx';
 import { CustomerForm } from './Customers.jsx';
 
 const priceOf = (u, tier) => Number(tier === 'wholesale' ? u.wholesale_price : u.retail_price);
+// Món hay bán trên máy này (đếm số lần đã bán, lưu trong trình duyệt) → hàng "⭐ Hay bán" bấm 1 lần là vào giỏ
+const FREQ = 'bonbien.freq';
+const readFreq = () => { try { return JSON.parse(localStorage.getItem(FREQ) || '{}'); } catch { return {}; } };
+const bumpFreq = lines => { try { const f = readFreq(); lines.forEach(l => { const k = l.product_id + '|' + l.unit_code; f[k] = (f[k] || 0) + 1; }); localStorage.setItem(FREQ, JSON.stringify(f)); } catch { /* chế độ riêng tư */ } };
+// Mệnh giá khách hay đưa, lớn hơn hoặc bằng tổng tiền
+const notes = total => total > 0 ? [...new Set([10e3, 20e3, 50e3, 100e3, 200e3, 500e3, 1e6].map(d => Math.ceil(total / d) * d))].filter(v => v > total).sort((a, b) => a - b).slice(0, 4) : [];
 
 export default function Sales({ profile }) {
   const toast = useToast();
@@ -24,6 +30,7 @@ export default function Sales({ profile }) {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(null);
   const [addCust, setAddCust] = useState(false);
+  const [freq, setFreq] = useState(readFreq);
   const searchRef = useRef();
   // Điện thoại: đã cuộn xuống giỏ hàng → hiện nút quay lên ô tìm hàng
   const [farDown, setFarDown] = useState(false);
@@ -88,6 +95,7 @@ export default function Sales({ profile }) {
         items: lines.map(l => ({ product_id: l.product_id, unit_code: l.unit_code, quantity: l.qtyN,
           unit_price: canPrice && l.price != null && l.price !== '' ? Number(l.price) : null, discount: l.discN }))
       } });
+      bumpFreq(lines); setFreq(readFreq());
       setDone(r); setCart([]); setInvDisc(''); setPaid(null); setGiven(''); setCustId(''); setMethod('cash');
       prods.reload(); custs.reload();
     } catch (e) { toast(e.message, 'err'); }
@@ -97,6 +105,8 @@ export default function Sales({ profile }) {
   if (prods.loading || custs.loading) return <Loading />;
   if (prods.error) return <ErrorBox error={prods.error} />;
   const cats = [...new Set(prods.data.map(p => p.category_name))];
+  const favs = Object.entries(freq).sort((a, b) => b[1] - a[1]).map(([k]) => { const [id, uc] = k.split('|'); const p = prods.data.find(x => x.id === id);
+    const u = p?.units.find(x => x.unit_code === uc && x.is_active); return p && u && priceOf(u, tier) > 0 ? { p, u } : null; }).filter(Boolean).slice(0, 8);
   const custList = custs.data.filter(c => !custQ || c.name.toLowerCase().includes(custQ.toLowerCase()) || c.phone.includes(custQ) || c.code.toLowerCase().includes(custQ.toLowerCase()));
 
   return (
@@ -105,6 +115,14 @@ export default function Sales({ profile }) {
       <Card title="Chọn hàng" icon="🌾" accent="from-ruong-600 to-lime-500">
         <Input id="sales-search" ref={searchRef} value={search} onChange={e => setSearch(e.target.value)} onKeyDown={onSearchKey} autoFocus
           placeholder="🔎 Tên, mã hàng hoặc quét mã vạch rồi Enter" />
+        {favs.length > 0 && !search && (
+          <div className="mt-3">
+            <div className="text-xs font-bold text-lua-700 mb-1.5">⭐ Hay bán · bấm là thêm vào giỏ</div>
+            <div className="flex flex-wrap gap-2">{favs.map(({ p, u }) => (
+              <button key={p.id + u.unit_code} onClick={() => add(p, u.unit_code)} aria-label={`Thêm nhanh ${p.name} ${u.unit_name}`}
+                className="rounded-2xl px-3 py-2 text-sm font-bold bg-gradient-to-r from-lua-100 to-amber-100 ring-1 ring-lua-300 text-ink active:scale-95 transition text-left leading-tight">
+                {p.emoji} {p.name}<span className="block text-[11px] font-semibold text-ruong-700">{unitLabel(u)} · {money(priceOf(u, tier))}</span></button>))}</div>
+          </div>)}
         <div className="flex flex-wrap gap-2 mt-3 pb-1">
           {['', ...cats].map(c => (
             <button key={c} onClick={() => setCat(c)} className={cx('rounded-full px-4 py-1.5 text-sm font-bold whitespace-nowrap',
@@ -163,27 +181,32 @@ export default function Sales({ profile }) {
           {cust && Number(cust.debt) > 0 && <p className="text-sm text-rose-600 font-semibold mt-1">Khách đang nợ {money(cust.debt)}</p>}
 
           <div className="mt-3 space-y-2">
-            {lines.map((l, i) => (
+            {lines.map((l, i) => [l, i]).reverse().map(([l, i]) => (   // món nhập sau hiện trên cùng, giữ số thứ tự lúc nhập
               <div key={l.key} className="rounded-2xl bg-ruong-50 p-3">
                 <div className="flex gap-2 items-start">
                   <span className="shrink-0 w-6 h-6 rounded-full bg-lua-500 text-white text-xs font-black grid place-items-center">{i + 1}</span>
                   <div className="flex-1 font-bold leading-tight">{l.p?.name}<div className="text-xs font-normal text-slate-500">{l.p?.product_code}{profile.stock && suCode(l.p) === 'bao' && l.unit_code !== 'bao' ? ` · xuất ${num(l.base, 3)} bao` : ''}</div></div>
                   <button onClick={() => setCart(c => c.filter(x => x.key !== l.key))} className="text-rose-500 font-bold px-1" aria-label="Xóa dòng">✕</button>
                 </div>
-                <div className="mt-2 rounded-xl bg-white/80 ring-1 ring-lua-200 p-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-lua-700 whitespace-nowrap">💵 Mua theo số tiền</span>
-                    <Input inputMode="numeric" value={l.amt || ''} placeholder="vd 50000" onChange={e => setAmt(l, digits(e.target.value))} className="!py-1 text-right" aria-label="Số tiền khách muốn mua" />
-                    {l.amt && <button onClick={() => upd(l.key, { amt: '', qty: String(Math.round(l.qtyN * 1000) / 1000 || 1) })} className="text-xs text-slate-500 font-bold px-1" aria-label="Bỏ mua theo số tiền">✕</button>}
+                <div className="mt-2 rounded-xl bg-white/80 ring-1 ring-lua-200 p-1.5">
+                  <div className="flex items-center gap-1">
+                    <div className="relative flex-1 min-w-0">
+                      <Input inputMode="numeric" value={l.amt || ''} placeholder="💵 Số tiền" onChange={e => setAmt(l, digits(e.target.value))} className="!py-1 !px-2 text-right" aria-label="Số tiền khách muốn mua" />
+                    </div>
+                    {[10000, 20000, 50000, 100000].map(v => (
+                      <button key={v} onClick={() => setAmt(l, String(v))} className={cx('shrink-0 rounded-lg px-2 py-1.5 text-xs font-bold', Number(l.amt) === v ? 'bg-lua-500 text-white' : 'bg-lua-50 text-lua-700')}>{v / 1000}k</button>))}
+                    {l.amt && <button onClick={() => upd(l.key, { amt: '', qty: String(Math.round(l.qtyN * 1000) / 1000 || 1) })} className="shrink-0 text-xs text-slate-500 font-bold px-1" aria-label="Bỏ mua theo số tiền">✕</button>}
                   </div>
-                  <div className="flex gap-1 mt-1.5">{[10000, 20000, 50000, 100000].map(v => (
-                    <button key={v} onClick={() => setAmt(l, String(v))} className={cx('flex-1 rounded-lg py-1 text-xs font-bold', Number(l.amt) === v ? 'bg-lua-500 text-white' : 'bg-lua-50 text-lua-700')}>{v / 1000}k</button>))}</div>
-                  {l.byAmt && <p className="text-sm mt-1.5 text-ruong-800">⚖️ Cân <b className="text-base">{num(l.qtyN, 3)} {l.u?.unit_name?.toLowerCase()}</b>{l.u?.unit_code === 'kg' && <> (≈ <b>{num(l.qtyN * 1000, 0)} g</b>)</>} <span className="text-xs text-slate-500">· giá {money(l.priceN)}/{l.u?.unit_name?.toLowerCase()}</span></p>}
-                  {Number(l.amt) > 0 && !l.byAmt && <p className="text-xs mt-1.5 text-rose-600">Chưa có đơn giá để tính số lượng</p>}
+                  {l.byAmt && <p className="text-sm mt-1 px-1 text-ruong-800">⚖️ Cân <b className="text-base">{num(l.qtyN, 3)} {l.u?.unit_name?.toLowerCase()}</b>{l.u?.unit_code === 'kg' && <> (≈ <b>{num(l.qtyN * 1000, 0)} g</b>)</>} <span className="text-xs text-slate-500">· giá {money(l.priceN)}/{l.u?.unit_name?.toLowerCase()}</span></p>}
+                  {Number(l.amt) > 0 && !l.byAmt && <p className="text-xs mt-1 px-1 text-rose-600">Chưa có đơn giá để tính số lượng</p>}
                 </div>
                 <div className="grid grid-cols-3 gap-2 mt-2">
-                  <label className="text-xs">SL<Input inputMode="decimal" value={l.byAmt ? num(l.qtyN, 3) : l.qty} readOnly={l.byAmt} title={l.byAmt ? 'Đang tính theo số tiền' : undefined}
-                    onChange={e => upd(l.key, { qty: e.target.value.replace(',', '.').replace(/[^\d.]/g, ''), amt: '' })} className={cx('!py-1.5', l.byAmt && '!bg-lua-50')} /></label>
+                  <label className="text-xs">SL<div className="flex items-stretch gap-0.5">
+                    {!l.byAmt && <button type="button" onClick={() => upd(l.key, { qty: String(Math.max(0.5, Math.round((Number(l.qty) || 1) * 2 - 2) / 2)) })} className="shrink-0 w-7 rounded-lg bg-white ring-1 ring-ruong-200 font-black text-ruong-700" aria-label="Bớt 1">−</button>}
+                    <Input inputMode="decimal" value={l.byAmt ? num(l.qtyN, 3) : l.qty} readOnly={l.byAmt} title={l.byAmt ? 'Đang tính theo số tiền' : undefined}
+                      onChange={e => upd(l.key, { qty: e.target.value.replace(',', '.').replace(/[^\d.]/g, ''), amt: '' })} className={cx('!py-1.5 !px-1 text-center min-w-0', l.byAmt && '!bg-lua-50')} />
+                    {!l.byAmt && <button type="button" onClick={() => upd(l.key, { qty: String(Math.round(((Number(l.qty) || 0) + 1) * 1000) / 1000) })} className="shrink-0 w-7 rounded-lg bg-white ring-1 ring-ruong-200 font-black text-ruong-700" aria-label="Thêm 1">＋</button>}
+                  </div></label>
                   <label className="text-xs">Đơn vị<Select value={l.unit_code} onChange={e => upd(l.key, { unit_code: e.target.value, price: null })} className="!py-1.5">
                     {l.p?.units.filter(u => u.is_active).map(u => <option key={u.unit_code} value={u.unit_code}>{unitLabel(u)}</option>)}</Select></label>
                   <label className="text-xs">Đơn giá (đ)<Input inputMode="numeric" disabled={!canPrice} value={l.price == null ? l.list : l.price} placeholder={String(l.list)}
@@ -216,8 +239,14 @@ export default function Sales({ profile }) {
               <Field label="Khách trả (thanh toán)" hint="Bớt đi = trả một phần, phần còn lại ghi nợ">
                 <Input inputMode="numeric" value={paid == null ? total : paid} placeholder="0" onChange={e => setPaid(digits(e.target.value))} /></Field>
               {method === 'cash' && <Field label="Khách đưa" hint={change ? `Tiền thừa: ${money(change)}` : ' '}>
-                <Input inputMode="numeric" value={given} onChange={e => setGiven(digits(e.target.value))} placeholder="Để tính tiền thừa" /></Field>}
+                <Input inputMode="numeric" value={given} onChange={e => setGiven(digits(e.target.value))} placeholder="Để tính tiền thừa" aria-label="Khách đưa" /></Field>}
             </div>)}
+          {method === 'cash' && paidN > 0 && (
+            <div className="flex flex-wrap gap-1.5 mt-2" aria-label="Khách đưa nhanh">
+              <button onClick={() => setGiven(String(paidN))} className={cx('rounded-xl px-3 py-1.5 text-sm font-bold', Number(given) === paidN ? 'bg-ruong-600 text-white' : 'bg-ruong-50 text-ruong-800 ring-1 ring-ruong-200')}>Đưa đủ</button>
+              {notes(paidN).map(v => <button key={v} onClick={() => setGiven(String(v))} className={cx('rounded-xl px-3 py-1.5 text-sm font-bold', Number(given) === v ? 'bg-ruong-600 text-white' : 'bg-ruong-50 text-ruong-800 ring-1 ring-ruong-200')}>{v >= 1e6 ? num(v / 1e6, 1) + 'tr' : v / 1000 + 'k'}</button>)}
+            </div>)}
+          {change > 0 && <div className="mt-2 rounded-2xl bg-amber-100 text-amber-900 px-3 py-2 text-lg font-extrabold flex justify-between" aria-label="Tiền thừa"><span>💰 Thối lại</span><span>{money(change)}</span></div>}
           <div className="mt-3 rounded-2xl bg-lua-50 p-3 space-y-1">
             <Row l="Tiền đã thanh toán" v={money(paidN)} />
             <Row l="Còn phải trả (ghi nợ)" v={money(debt)} red={debt > 0} />
@@ -227,7 +256,7 @@ export default function Sales({ profile }) {
         </Card>
       </div>
 
-      {done && <DoneModal inv={done} onClose={() => { setDone(null); searchRef.current?.focus(); }} />}
+      {done && <DoneModal inv={done} onClose={() => { setDone(null); toTop(); }} />}
       {addCust && <Modal title="Thêm khách hàng" onClose={() => setAddCust(false)}>
         <CustomerForm onSaved={c => { setAddCust(false); custs.reload(); setCustId(c.id); }} /></Modal>}
     </div>
@@ -258,11 +287,11 @@ export function DoneModal({ inv, onClose }) {
         <p className="mt-1">Tổng {money(inv.total_amount)} · Đã trả {money(inv.paid_amount)}</p>
         {inv.debt_amount > 0 && <p className="text-rose-600 font-bold">Ghi nợ {money(inv.debt_amount)}</p>}
         <p className="text-xs text-slate-500 mt-2">Kho, quỹ và công nợ đã được cập nhật cùng lúc.</p>
-        <div className="grid grid-cols-2 gap-2 mt-4">
+        <Button autoFocus className="w-full mt-4 text-lg" onClick={onClose}>🧾 Tạo hóa đơn mới</Button>
+        <div className="grid grid-cols-2 gap-2 mt-2">
           <Button color="gold" disabled={!data.data} onClick={() => setPrint('k80')}>🖨️ In K80</Button>
           <Button color="sky" disabled={!data.data} onClick={() => setPrint('a5')}>🖨️ In A5</Button>
         </div>
-        <Button color="ghost" className="w-full mt-2" onClick={onClose}>Tạo hóa đơn mới</Button>
       </div>
       {print && data.data && <PrintInvoice inv={data.data.i} items={data.data.items} store={data.data.store} size={print} onDone={() => setPrint(null)} />}
     </Modal>
