@@ -63,3 +63,10 @@ Công tắc: cột `store_settings.track_stock` (migration `20261126000013_track
 
 ## Kiểm thử
 `npm test` — dựng Supabase cục bộ bằng Docker, chạy 44 kiểm thử nghiệp vụ (FIFO, phân quyền, transaction, công nợ, hủy hóa đơn, đối soát).
+
+## Bật lại mục "Nhập hàng" và "Ghi thu" (tạm ẩn từ 28/11/2026)
+
+Hai mục chỉ bị ẩn khỏi giao diện; mã nguồn, dữ liệu phiếu nhập và sổ quỹ vẫn giữ nguyên.
+Mở `src/lib/features.js`, đổi `purchase: false` và/hoặc `cashIn: false` thành `true`, build và triển khai lại.
+- `purchase`: menu 🚚 Nhập hàng + nút "Nhập hàng" ở Tổng quan.
+- `cashIn`: nút "Ghi thu" ở Tổng quan + ô "Ghi thu khác" ở trang Thu chi & công nợ.

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase, rpc, q } from '../lib/supabase.js';
 import { money, num, digits, su, suCode, qtyU, unitLabel } from '../lib/format.js';
 import { Card, Button, Input, Select, Modal, Badge, Empty, Loading, ErrorBox, useLoad, useToast, cx, Field } from '../components/ui.jsx';
@@ -25,6 +25,10 @@ export default function Sales({ profile }) {
   const [done, setDone] = useState(null);
   const [addCust, setAddCust] = useState(false);
   const searchRef = useRef();
+  // Điện thoại: đã cuộn xuống giỏ hàng → hiện nút quay lên ô tìm hàng
+  const [farDown, setFarDown] = useState(false);
+  useEffect(() => { const h = () => setFarDown(scrollY > 600); h(); addEventListener('scroll', h, { passive: true }); return () => removeEventListener('scroll', h); }, []);
+  const toTop = () => { document.getElementById('sales-search')?.focus({ preventScroll: true }); scrollTo({ top: 0, behavior: 'smooth' }); };   // focus ngay trong lần chạm để điện thoại mở bàn phím
 
   const cust = custs.data?.find(c => c.id === custId);
   const tier = cust?.customer_type === 'si' ? 'wholesale' : 'retail';
@@ -99,7 +103,7 @@ export default function Sales({ profile }) {
     <div className="grid lg:grid-cols-[1fr_420px] gap-4 items-start">
       {/* Danh sách hàng */}
       <Card title="Chọn hàng" icon="🌾" accent="from-ruong-600 to-lime-500">
-        <Input ref={searchRef} value={search} onChange={e => setSearch(e.target.value)} onKeyDown={onSearchKey} autoFocus
+        <Input id="sales-search" ref={searchRef} value={search} onChange={e => setSearch(e.target.value)} onKeyDown={onSearchKey} autoFocus
           placeholder="🔎 Tên, mã hàng hoặc quét mã vạch rồi Enter" />
         <div className="flex flex-wrap gap-2 mt-3 pb-1">
           {['', ...cats].map(c => (
@@ -135,6 +139,12 @@ export default function Sales({ profile }) {
         <button onClick={() => document.getElementById('cart')?.scrollIntoView({ behavior: 'smooth' })}
           className="lg:hidden fixed z-20 left-3 right-3 bottom-[calc(76px+env(safe-area-inset-bottom))] rounded-2xl px-4 py-3 flex justify-between items-center text-white font-extrabold shadow-xl bg-gradient-to-r from-lua-500 to-orange-500">
           <span>🧺 Giỏ hàng ({lines.length})</span><span>{money(total)} ›</span>
+        </button>)}
+      {farDown && (
+        <button onClick={toTop} aria-label="Lên đầu trang tìm hàng"
+          className={cx('lg:hidden fixed z-30 right-3 rounded-full w-14 h-14 grid place-items-center text-white text-2xl font-black shadow-xl ring-4 ring-white bg-gradient-to-br from-ruong-600 to-lime-500 active:scale-95 transition',
+            lines.length ? 'bottom-[calc(140px+env(safe-area-inset-bottom))]' : 'bottom-[calc(84px+env(safe-area-inset-bottom))]')}>
+          <span className="leading-none">⬆</span><span className="text-[9px] font-extrabold -mt-1">TÌM</span>
         </button>)}
       {/* Giỏ hàng & thanh toán */}
       <div id="cart" className="space-y-4 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:overscroll-contain lg:pb-2 lg:pr-1 scroll-mt-24 cart-scroll">

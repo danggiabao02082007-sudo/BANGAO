@@ -1,4 +1,5 @@
 import { useEffect, useState, lazy, Suspense } from 'react';
+import { FEATURES } from './lib/features.js';
 import { supabase } from './lib/supabase.js';
 import { ROLE } from './lib/format.js';
 import RiceScene from './components/RiceScene.jsx';
@@ -67,7 +68,7 @@ export default function App() {
   if (!session) return <Login />;
   if (!profile.role || !profile.is_active) return <Blocked onOut={() => supabase.auth.signOut()} />;
 
-  const menu = MENU.filter(m => !m.roles || m.roles.includes(profile.role))
+  const menu = MENU.filter(m => (!m.roles || m.roles.includes(profile.role)) && (m.id !== 'purchase' || FEATURES.purchase))
     .map(m => m.id === 'products' && !profile.stock ? { ...m, label: 'Sản phẩm', short: 'Sản phẩm' } : m);
   const cur = menu.find(m => m.id === page) || menu[0];
   const Page = pages[cur.id];

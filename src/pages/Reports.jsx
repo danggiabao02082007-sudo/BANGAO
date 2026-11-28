@@ -3,6 +3,7 @@ import { rpc } from '../lib/supabase.js';
 import { money, date, isoDay, num } from '../lib/format.js';
 import { Card, Input, Loading, ErrorBox, useLoad, cx, Button, useToast } from '../components/ui.jsx';
 import { downloadXlsx } from '../lib/excel.js';
+import { UnlockProfit, HIDDEN } from '../components/ProfitLock.jsx';
 const N = v => Math.round(Number(v || 0) * 1000) / 1000;
 
 
@@ -13,6 +14,9 @@ const WD = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 export default function Reports() {
   const today = isoDay();
   const [day, setDay] = useState(today);
+  const [show, setShow] = useState(false), [ask, setAsk] = useState(false);   // lợi nhuận ngày ẩn mặc định, nhập mật khẩu mới xem
+  const toggle = () => show ? setShow(false) : setAsk(true);
+  const lockProps = { role: 'button', tabIndex: 0, onClick: toggle, onKeyDown: e => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), toggle()), title: show ? 'Bấm để ẩn' : 'Bấm để nhập mật khẩu' };
   const mFrom = day.slice(0, 8) + '01', mTo = lastDay(day) > today && day.slice(0, 7) === today.slice(0, 7) ? today : lastDay(day);
   const month = useLoad(() => rpc('real_profit_report', { p_from: mFrom, p_to: mTo }), [mFrom, mTo]);
   const detail = useLoad(() => rpc('daily_cost_detail', { p_day: day }), [day]);
@@ -56,20 +60,21 @@ export default function Reports() {
             <div className="text-3xl font-extrabold mt-1">{money(sel.revenue)}</div>
             <div className="text-sm opacity-90 mt-1">{sel.invoices} hóa đơn</div>
           </div>
-          <div className={cx('rounded-3xl p-5 text-white shadow-soft bg-gradient-to-br relative overflow-hidden', Number(sel.profit) >= 0 ? 'from-ruong-600 to-lime-500' : 'from-rose-600 to-red-500')}>
+          <div {...lockProps} aria-label="Lợi nhuận ngày" className={cx('rounded-3xl p-5 text-white shadow-soft bg-gradient-to-br relative overflow-hidden cursor-pointer select-none active:scale-[.98] transition', !show || Number(sel.profit) >= 0 ? 'from-ruong-600 to-lime-500' : 'from-rose-600 to-red-500')}>
             <div className="absolute -right-2 -bottom-4 text-7xl opacity-25">💰</div>
             <div className="font-bold">Lợi nhuận ngày {date(day)}</div>
-            <div className="text-3xl font-extrabold mt-1">{money(sel.profit)}</div>
-            <div className="text-sm opacity-90 mt-1">= Doanh thu {money(sel.revenue)} − Tiền vốn {money(sel.cost)}</div>
+            <div className="text-3xl font-extrabold mt-1">{show ? money(sel.profit) : HIDDEN}</div>
+            <div className="text-sm opacity-90 mt-1">{show ? `= Doanh thu ${money(sel.revenue)} − Tiền vốn ${money(sel.cost)} · bấm để ẩn` : '🔒 Bấm để xem (cần mật khẩu)'}</div>
           </div>
         </div>
 
-        <div className={cx('rounded-3xl p-5 text-white shadow-soft bg-gradient-to-br relative overflow-hidden shine', Number(sel.real_profit) >= 0 ? 'from-teal-600 to-cyan-500' : 'from-rose-600 to-red-500')}>
+        <div {...lockProps} aria-label="Lợi nhuận thực ngày" className={cx('rounded-3xl p-5 text-white shadow-soft bg-gradient-to-br relative overflow-hidden shine cursor-pointer select-none active:scale-[.98] transition', !show || Number(sel.real_profit) >= 0 ? 'from-teal-600 to-cyan-500' : 'from-rose-600 to-red-500')}>
           <div className="absolute -right-2 -bottom-4 text-7xl opacity-25">🏆</div>
           <div className="font-bold">Lợi nhuận thực ngày {date(day)}</div>
-          <div className="text-3xl font-extrabold mt-1">{money(sel.real_profit)}</div>
-          <div className="text-sm opacity-95 mt-1">= Doanh thu {money(sel.revenue)} − Vốn {money(sel.cost)} − Chi tiêu {money(sel.expenses)} − Chi phí cố định {money(sel.fixed_costs)}</div>
+          <div className="text-3xl font-extrabold mt-1">{show ? money(sel.real_profit) : HIDDEN}</div>
+          <div className="text-sm opacity-95 mt-1">{show ? `= Doanh thu ${money(sel.revenue)} − Vốn ${money(sel.cost)} − Chi tiêu ${money(sel.expenses)} − Chi phí cố định ${money(sel.fixed_costs)} · bấm để ẩn` : '🔒 Bấm để xem (cần mật khẩu)'}</div>
         </div>
+        {ask && <UnlockProfit where="Doanh thu" onOk={() => { setShow(true); setAsk(false); }} onClose={() => setAsk(false)} />}
 
         <div className="grid sm:grid-cols-2 gap-3">
           {[['cash', '💵 Tiền mặt nhận', 'from-emerald-600 to-lime-500'], ['bank', '🏦 Chuyển khoản nhận', 'from-sky-600 to-cyan-500']].map(([k, t, g]) => (
