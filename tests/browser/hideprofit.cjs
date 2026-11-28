@@ -32,6 +32,16 @@ const db = async q => (await fetch('http://127.0.0.1:54321/rest/v1/' + q, { head
     ok(!g2.includes('✱') && /đ/.test(g2) && /đ/.test(r2) && await p.locator('text=🔒 Xem lợi nhuận').count() === 0, `${tag}: đúng mật khẩu → hiện cả 2 số (${g2.split('\n')[1]} / ${r2.split('\n')[1]})`);
     await r.click(); await p.waitForTimeout(300);
     ok((await g.innerText()).includes('✱') && (await r.innerText()).includes('✱'), `${tag}: bấm lại → ẩn lại`);
+    // Gõ từng phím như người dùng; số toàn khổ (bàn phím một số máy); nút 👁
+    await g.click(); const box = p.locator('input[aria-label="Mật khẩu xem lợi nhuận"]');
+    ok(await box.getAttribute('type') === 'text' && await box.getAttribute('autocomplete') === 'one-time-code', `${tag}: ô mật khẩu không phải type=password → trình duyệt không tự điền mật khẩu đăng nhập`);
+    await box.click(); await p.keyboard.type('ab' + PW + ' '); await p.waitForTimeout(100);
+    ok(await box.inputValue() === PW && await p.locator('text=Đã nhập 6 chữ số').count() === 1, `${tag}: chỉ nhận chữ số, hiện "Đã nhập 6 chữ số"`);
+    await p.click('button[aria-label="Hiện số đã nhập"]');
+    ok(await box.evaluate(e => getComputedStyle(e).webkitTextSecurity || 'none') === 'none', `${tag}: bấm 👁 → thấy số đã nhập`);
+    await box.fill(PW.replace(/\d/g, d => String.fromCharCode(d.charCodeAt(0) + 0xFEE0))); await p.click('button:has-text("Mở xem")'); await p.waitForTimeout(1000);
+    ok(!(await g.innerText()).includes('✱'), `${tag}: số toàn khổ (bàn phím một số máy) vẫn mở được`);
+    await g.click(); await p.waitForTimeout(200);
     await r.click(); await p.fill('input[aria-label="Mật khẩu xem lợi nhuận"]', PW); await p.click('button:has-text("Mở xem")'); await p.waitForTimeout(500);
     await p.goto(U + '#sales'); await p.waitForTimeout(600); await p.goto(U + '#dashboard'); await p.waitForTimeout(1200);
     ok((await p.locator('div.card:has-text("Lợi nhuận hôm nay")').first().innerText()).includes('✱'), `${tag}: rời trang Tổng quan rồi quay lại → tự ẩn lại`);

@@ -44,7 +44,8 @@ export function Field({ label, hint, children, className = '' }) {
 export const inputCls = 'w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-[16px] focus:outline-none focus:ring-2 focus:ring-ruong-400';
 const groupDigits = v => String(v ?? '').replace(/\D/g, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 /** Ô nhập. inputMode="numeric" = ô tiền: tự hiển thị 1.000.000 khi gõ (trang gọi digits() để bỏ dấu chấm). */
-export const Input = p => p.inputMode === 'numeric'
+// Ô số tiền tự thêm dấu chấm nghìn; `plain` = ô chữ số không phải tiền (mã PIN, mật khẩu) → giữ nguyên
+export const Input = ({ plain, ...p }) => p.inputMode === 'numeric' && !plain
   ? <input {...p} value={groupDigits(p.value)} className={cx(inputCls, p.className)} />
   : <input {...p} className={cx(inputCls, p.className)} />;
 export const Select = ({ children, ...p }) => <select {...p} className={cx(inputCls, p.className)}>{children}</select>;
