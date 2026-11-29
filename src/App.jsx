@@ -1,5 +1,6 @@
 import { useEffect, useState, lazy, Suspense } from 'react';
 import { FEATURES } from './lib/features.js';
+import { PageLock } from './components/ProfitLock.jsx';
 import { supabase } from './lib/supabase.js';
 import { ROLE } from './lib/format.js';
 import RiceScene from './components/RiceScene.jsx';
@@ -23,6 +24,8 @@ const pages = {
 };
 
 // 9 phân hệ theo SPEC (Bán hàng có thêm mục Hóa đơn)
+// Trang phải nhập mật khẩu mới mở (chung mật khẩu với ô lợi nhuận)
+const LOCKED = ['expenses'];
 export const MENU = [
   { id: 'dashboard', n: '01', icon: '🏡', label: 'Tổng quan', short: 'Tổng quan', g: 'from-lua-400 to-orange-400' },
   { id: 'sales', n: '02', icon: '🛒', label: 'Bán hàng', short: 'Bán hàng', g: 'from-ruong-500 to-lime-400' },
@@ -116,7 +119,7 @@ export default function App() {
         </header>
 
         <main className={cx('mx-auto px-3 sm:px-4 pt-4 pb-32 lg:pb-10', mini ? 'lg:max-w-[1440px] max-w-6xl' : 'max-w-6xl')}>
-          <Suspense fallback={<Loading />}><div key={cur.id} className="anim-in"><Page profile={profile} go={go} /></div></Suspense>
+          <Suspense fallback={<Loading />}><div key={cur.id} className="anim-in">{LOCKED.includes(cur.id) ? <PageLock name={cur.label} icon={cur.icon}><Page profile={profile} go={go} /></PageLock> : <Page profile={profile} go={go} />}</div></Suspense>
         </main>
       </div>
 

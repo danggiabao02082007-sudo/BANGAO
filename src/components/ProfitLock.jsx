@@ -1,4 +1,4 @@
-// Che số lợi nhuận, nhập mật khẩu mới xem (dùng ở Tổng quan và Doanh thu & lợi nhuận)
+// Che số lợi nhuận / khóa cả trang, nhập mật khẩu mới xem (Tổng quan, Doanh thu & lợi nhuận, Chi tiêu). Dùng chung 1 mật khẩu.
 import { useState } from 'react';
 import { Modal, Input, Button } from './ui.jsx';
 
@@ -10,7 +10,7 @@ export const HIDDEN = '✱✱✱✱✱✱';
 // Chữ số kể cả số toàn khổ (０-９) của một số bàn phím; bỏ mọi ký tự khác
 const digitsOnly = v => String(v).replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/\D/g, '');
 
-export function UnlockProfit({ onOk, onClose, where = 'Tổng quan' }) {
+export function UnlockProfit({ onOk, onClose, where = 'Tổng quan', title = '🔒 Xem lợi nhuận', what = 'xem lợi nhuận' }) {
   const [pw, setPw] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [see, setSee] = useState(false);
   const submit = async e => {
     e.preventDefault(); setBusy(true);
@@ -19,9 +19,9 @@ export function UnlockProfit({ onOk, onClose, where = 'Tổng quan' }) {
     setBusy(false);
   };
   return (
-    <Modal title="🔒 Xem lợi nhuận" onClose={onClose}>
+    <Modal title={title} onClose={onClose}>
       <form onSubmit={submit} className="space-y-3">
-        <p className="text-sm text-slate-600">Nhập mật khẩu để xem lợi nhuận. Rời trang {where} hoặc tải lại app là số liệu tự ẩn lại.</p>
+        <p className="text-sm text-slate-600">Nhập mật khẩu để {what}. Rời trang {where} hoặc tải lại app là số liệu tự ẩn lại.</p>
         {/* Ô chữ thường + che bằng CSS: trình duyệt không tự điền mật khẩu đăng nhập đã lưu vào đây. Chỉ nhận chữ số. */}
         <div className="relative">
           <Input plain type="text" inputMode="numeric" autoComplete="one-time-code" name="profit-pin" autoFocus maxLength={12} value={pw}
@@ -34,5 +34,20 @@ export function UnlockProfit({ onOk, onClose, where = 'Tổng quan' }) {
         <Button className="w-full" disabled={busy || !pw}>🔓 Mở xem</Button>
       </form>
     </Modal>
+  );
+}
+
+/** Khóa cả trang: chưa nhập đúng mật khẩu thì trang chưa được mở (chưa tải số liệu). Rời trang là khóa lại. */
+export function PageLock({ name, icon, children }) {
+  const [ok, setOk] = useState(false), [ask, setAsk] = useState(true);
+  if (ok) return children;
+  return (
+    <div className="max-w-md mx-auto mt-6 rounded-3xl bg-white/95 shadow-soft p-6 text-center" aria-label={`Trang ${name} đang khóa`}>
+      <div className="text-5xl">🔒</div>
+      <p className="mt-2 text-lg font-extrabold">{icon} {name} đang khóa</p>
+      <p className="text-sm text-slate-600 mt-1">Cần nhập mật khẩu để mở trang này.</p>
+      <Button className="w-full mt-4" onClick={() => setAsk(true)}>🔓 Nhập mật khẩu</Button>
+      {ask && <UnlockProfit title={`🔒 Mở ${name}`} what={`mở trang ${name}`} where={name} onOk={() => setOk(true)} onClose={() => setAsk(false)} />}
+    </div>
   );
 }
